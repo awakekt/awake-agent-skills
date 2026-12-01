@@ -4,7 +4,7 @@ description: Route Awake Core maintenance (engine, renderer, UI system, platform
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-10-09'
+  last-updated: '2026-12-01'
 ---
 
 # Awake Maintainer Routing
@@ -15,6 +15,8 @@ for cross-cutting work; the [agent catalog](../../docs/agent-catalog.md) lists e
 - Building a game, tool or editor plugin on Awake: the
   [awake-game-agent-skills](https://github.com/awakekt/awake-game-agent-skills) bundle.
 - Studio product and creative-production work: the private `awake-studio-agent-skills` bundle.
+- General Kotlin code quality, Detekt complexity, branching patterns, naming, and KDoc:
+  `kmp-code-quality` from `kmp-agent-skills`.
 - Writing or changing a skill: [docs/skill-authoring.md](../../docs/skill-authoring.md).
 
 Architecture policy lives in the Awake repository's `docs/`; skills carry task guidance only.
