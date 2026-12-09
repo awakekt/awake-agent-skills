@@ -7,7 +7,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-16'
+  last-updated: '2026-12-09'
 ---
 
 # WebGPU Backend Engineering in Awake
@@ -72,7 +72,37 @@ Pass every argument on a hot path, sort with an inline comparison, declare a pri
 interface` for a writer, and copy with a plain loop. Core's `docs/reference/kotlin-wasm-allocation.md`
 holds the measurements.
 
-## 5. Backend boundary guard
+## 5. Pass Merging, Bind-Group Reuse, Instancing, and `Renderer` Hygiene
+
+- **Direct-present 1× Scene + UI single-pass invariant and `SceneDepth` reuse gating**: Keep
+  unscaled 1× Scene + UI frames to `1` render pass whenever no post-pass or active post-opaque
+  `SceneDepth` reader requires splitting. When main-pass `SceneDepth` reuse is enabled (making
+  single-sample scene depth textures sampleable), split opaque and read-only-depth post-opaque
+  passes **only** when an active post-opaque `SceneDepth` consumer runs on that frame — never split
+  normal 1× unscaled frames. Guard parity and residency with `RenderScaleParityTest` and
+  `WebGpuSceneDepthResidencyTest`.
+- **Inline offscreen UI and zero per-frame bind-group/staging allocations**: Record offscreen UI
+  passes inline on the frame command encoder without synchronous queue/fence stalls. Cache bind
+  groups on `Material.drawBindGroups` (evicting on texture drop, anisotropy change, and destroy)
+  and reusable depth/pass bind groups in `GpuBufferPoolManager`; elide redundant `setPipeline`
+  calls in `WebGpuUiRunRecorder` (resetting across image passes); discard transient depth and
+  resolved MSAA color attachments with `GPUStoreOp.Discard`; share pass-scoped lazy cascade
+  uniform uploads with pre-resolved depth pipelines (`DepthPrePassFeature`); and stage UI directly
+  from coalesced runs (`WebGpuBackendHotPathTest`).
+- **Textured skinned instancing**: Keep `VertexFormat.PositionNormalColorUvSkin` routed across
+  color, discard-free `solidOpaque`, `PackShaderSets.SkinnedInstancedTexturedSimpleLit`, and
+  opaque/masked caster-depth pipelines (`PackShaderSets.SkinnedInstancedTextured`,
+  revision-tracked `SkinnedInstanceBuffer` uploads), verified for cross-backend pixel and
+  draw-count parity by `TexturedSkinnedInstancingParityTest`.
+- **Detekt LargeClass hygiene on `Renderer.kt`**: Keep
+  `awake/backend/webgpu/src/commonMain/kotlin/com/awakekt/awake/webgpu/renderer/Renderer.kt` lean.
+  Extract split-pass, depth-reuse, pass-execution, and draw-recording helpers into sibling files
+  under `awake/backend/webgpu/src/commonMain/kotlin/com/awakekt/awake/webgpu/renderer/` (matching
+  `GpuPassExecutor.kt`, `GpuBufferPoolManager.kt`, `RendererDraw3D.kt`, `RendererDrawUi.kt`,
+  `RendererOpaqueDraws.kt`, `RendererMaskTarget.kt`) rather than growing `class Renderer` or
+  suppressing LargeClass.
+
+## 6. Backend boundary guard
 
 `verifyBackendLayering` (in
 `build-logic/src/main/kotlin/com.awakekt.awake.plugin.backend-layering.gradle.kts`) bans
