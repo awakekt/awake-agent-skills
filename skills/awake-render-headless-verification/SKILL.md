@@ -4,7 +4,7 @@ description: Verify what the engine actually renders, without a window. Read bef
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-27'
+  last-updated: '2026-12-09'
 ---
 
 # Awake Render: Headless Verification
@@ -102,6 +102,23 @@ rendered. Four render fixes merged that way in one day.
 - Pair it with the asserting test from Rule 3; the scenario is evidence, the test is the guard.
 - If the case cannot be captured headless (device-only, a timing race), say so in the PR body and
   link the issue for the missing harness.
+
+## Rule 8: verify `GltfLodCooker` and `MSFT_lod` changes under forced Low `LodQuality(bias = 1)`
+
+Low and mobile quality presets apply `LodQuality(bias = 1)`, which pushes every `MSFT_lod` asset
+one level coarser even at close camera distance. Triangle-count and quadric-error unit tests do not
+catch close-up texture tearing:
+
+- Geometric border locking (`SimplifyOptions.lockBorders`) protects only open mesh boundaries. On
+  open-boundary textured meshes (such as multi-part structures or props with UV-island seams),
+  border locking alone does not stop interior collapses across UV seams; without UV-seam locking
+  and an explicit `SimplifyOptions.maxError` bound, simplified LOD1 geometry visibly tears or
+  smears textures up close.
+- Before shipping any change to `GltfLodCooker`, `AttributeMeshSimplifier`, or `MSFT_lod` cook
+  settings, run a headless Vulkan close-up visual parity check comparing `LodQuality.Default`
+  (LOD0) against forced Low `LodQuality(bias = 1)` on representative open-boundary textured meshes.
+  Capture PNGs with `PixelMap.writePng` or `VulkanEngine.snapshotPng` when triaging diffs, and
+  pair the pixel-delta assertion with a recorded negative control.
 
 ## What to assert
 

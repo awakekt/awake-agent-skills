@@ -4,7 +4,7 @@ description: What makes an Awake UI frame expensive, and the traps that make a c
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-25'
+  last-updated: '2026-12-09'
 ---
 
 # Awake UI performance
@@ -74,6 +74,17 @@ on to what does not change:
   widgets (`Text`, `Image`, `BasicTextField`, `ShadcnIcon`) keep a `rememberGroup`-scoped state
   holder that reuses their policy, semantics, and `ModifierNodeElement` chain when inputs match.
   `LayoutNode` also skips chain rebuilds when given the same `Modifier` instance (`===`).
+- **Shape outline caching**: cache immutable built-in outlines via `ShapeOutlineCache`
+  (`:awake:compose:ui`) and rounded clip paths on draw, clip, shadow, backdrop, and background
+  modifier nodes, clearing them in `onDetach()`, and defer `PaintScope` elevation outline creation
+  until `elevation > 0` (`ShapeCacheAndLayerPaintTest`, `PaintAllocationTest`).
+- **Subtree layer dirty tracking**: maintain structural `LayoutNode.subtreeLayerCount` through
+  `NodeChildren` so `Painter` fast-exits overlay-free subtrees in O(1) instead of walking the full
+  tree each frame, and let `GraphicsLayerCompositor` short-circuit when no offscreen layers exist.
+- **2D staging buffer reuse**: feed `DrawRunCoalescer` with `DynamicRunArrayPool` alongside
+  `RetainedDrawRunCache` so dynamic per-run `FloatArray`/`IntArray` buffers reuse across frames,
+  and skip path-clip tessellation (`strokeToFillPath`, `bounds()`) when no path clips are active
+  (`UiRunStagingAllocationProbeTest`).
 
 Text already does this: each text node keeps its last measurement and glyph run in a
 `TextLayoutCache` and reuses them while nothing that shapes the text has changed. Do not shape or
@@ -105,11 +116,14 @@ Pick the probe by the question. None of them answers another one's question.
 
 **Bytes and ms per frame, desktop only.** `ComposeFrameProbe` holds a byte ceiling that ratchets
 down as fixes land, prints ms/frame beside the total, and splits the bytes by phase.
-`TextFrameProbe` does the same for text that does not change. `RememberAndKeyAllocationTest`
-(`:awake:compose:runtime`, under `-XX:-DoEscapeAnalysis`), `ComposePrimitivesAllocationTest`
-(`:awake:compose:foundation`), and `ShadcnIconAllocationTest` (`:awake:ui:shadcn`) enforce `0 B/pass`
-steady-state composition on Core primitives. `ConstraintsAllocationProbe` and
-`InputAdapterAllocationProbe` in `:awake:compose:ui` cover one subsystem each.
+`TextFrameProbe` does the same for text that does not change. `RememberAndKeyAllocationTest`,
+`PolledIntStateAllocationTest` (`:awake:compose:runtime`, under `-XX:-DoEscapeAnalysis`),
+`ComposePrimitivesAllocationTest` (`:awake:compose:foundation`), `PaintAllocationTest` /
+`FrameClockAllocationTest` (`:awake:compose:ui`), `UiRunStagingAllocationProbeTest`
+(`:awake:engine:render:passes2d`), `NamePlateFrameCostProbeTest` (`:awake:ui:canvas`), and
+`ShadcnIconAllocationTest` (`:awake:ui:shadcn`) enforce steady-state allocation ceilings on Core
+primitives and HUD followers. `ConstraintsAllocationProbe` and `InputAdapterAllocationProbe` in
+`:awake:compose:ui` cover one subsystem each.
 
 ```bash
 ./gradlew :awake:compose:foundation:desktopTest --tests "*ComposeFrameProbe*" --rerun-tasks -i
@@ -156,13 +170,10 @@ Three ways this went wrong in practice:
    copy nobody suspected.
 3. **Desktop JVM is the forgiving platform — for allocation.** Its young generation is hundreds
    of MB; ART and Kotlin/Native are where allocation rate actually costs pauses. It also hides
-   allocation that exists only on Kotlin/Wasm (see "Bytes per frame in a browser" below): a JVM
+   allocation that exists only on Kotlin/Wasm (see "Bytes per frame in a browser" above): a JVM
    probe that reads zero clears nothing for the browser, so go to the browser heap test first for
-   a web complaint. But do not
-   extend that intuition to CPU time without measuring it. On the old engine the same layout
-   scene ran on desktop JVM and in real headless Chrome only **1.23×** apart (0.66 vs 0.82
-   ms/frame). A whole-frame regression bigger than that was not coming from layout, whatever the
-   platform folklore said.
+   a web complaint. Do not extend that intuition to CPU time without measuring it — on the old
+   engine the same layout scene ran on desktop JVM and headless Chrome only **1.23×** apart.
 
 **Always print a total alongside a per-frame average.** The first desktop run of a frame probe
 reported 0.26 ms/frame; the total elapsed contradicted it, and it was a warm-up artifact. Without
@@ -182,18 +193,21 @@ says what skipping cost when it was first tried.
 Skipping is opt-in and whole-frame. `ComposeHost.skipUnchangedComposition` skips a frame's
 composition when no snapshot state it read has changed, and `skipUnchangedMeasure` skips the
 measure pass too, but only with composition skipping on and only while nothing read during the
-last measure changed. One changed read recomposes or re-measures the whole tree. Two things defeat
-it silently:
+last measure changed. One changed read recomposes or re-measures the whole tree. Keep steady HUD
+frames at zero recompositions and near-zero allocations by avoiding these traps:
 
-- **State the snapshot system cannot see.** A composable that reads a plain field or a polled
-  getter looks unchanged, and the frame is skipped with stale content. Hold it in `mutableStateOf`,
-  or wrap a value owned elsewhere in a `PolledState`. Do not turn the switches on for an app until
-  `verifySkippedCompositions` is clean on it.
-- **Composing inside measure, and reading the frame clock.** A subcomposition that runs during
-  measure (`BoxWithConstraints`) and reads `LocalFrameClock` invalidates measure every frame. Size
-  from placement instead, and read the clock in draw, only while something moves.
+- **State the snapshot system cannot see, or boxed integer polls.** A composable that reads a plain
+  field or unpolled getter skips with stale content; hold it in `mutableStateOf` or wrap external
+  state in `PolledState` — and use unboxed `PolledIntState` (primitive `IntArray` tracking in
+  `ReadObserver`, as in `FrameClock`) for integer counters/revisions so steady frames past `127`
+  never box `Int` values. Do not turn skipping on until `verifySkippedCompositions` is clean.
+- **Composing inside measure, or moving/hiding world-anchored followers in composition.** A
+  subcomposition during measure (`BoxWithConstraints`) that reads `LocalFrameClock` invalidates
+  measure every frame. Size from placement instead, read the clock in draw only while animating,
+  and keep moving or hidden `CanvasOverlay` followers placement-only (`FollowerPlacement.kt`,
+  `DrawScope.withTranslationAndAlpha`, retained `CanvasElementViewState` sub-caches with
+  `onForgotten()` cleanup — guarded by `NamePlateFrameCostProbeTest` and
+  `CanvasFollowerPlacementLifecycleTest`).
 
-And do not reach for an engine change to fix a *platform* gap. Web frame time measured ~2.5×
-desktop while UI layout measured only 1.23× — so the extra milliseconds were downstream of layout
-(GPU submission, buffer uploads, present). Attribute the frame with F2 before choosing a
-subsystem. The most expensive mistake available here is a correct fix applied to the wrong layer.
+Do not reach for an engine change to fix a *platform* gap. Web frame time measured ~2.5× desktop
+while UI layout measured only 1.23× — attribute the frame with F2 before choosing a subsystem.

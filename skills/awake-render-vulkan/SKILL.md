@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-16'
+  last-updated: '2026-12-09'
 ---
 
 # Vulkan Backend Engineering in Awake
@@ -62,16 +62,54 @@ with `./gradlew :awake:engine:render:parity:desktopTest`. ASL emits WGSL; naga i
 WGSL-to-SPIR-V translation step, so Vulkan-specific shader math is an
 explicit exception that must be documented at the definition site.
 
-## 5. Verification & Regression Gate
+## 5. Pass Merging, Inline Offscreen UI, Instancing, and `Renderer` Hygiene
+
+- **Direct-present 1× Scene + UI single-pass invariant**: Unscaled single-sample frames without
+  swapchain post-passes or UI image passes merge Scene and UI into one
+  `createScenePresentRenderPass` render pass using lazily built scene-compatible pipelines in
+  `UiRenderPipeline` (`VulkanUnscaledSceneUiMergeTest`). When main-pass `SceneDepth` reuse is
+  enabled to skip a duplicate `SceneDepth` pre-pass, gate the opaque/post-opaque split strictly on
+  an active post-opaque `SceneDepth` consumer executing in that frame: normal 1× unscaled Scene + UI
+  frames with no active `SceneDepth` reader must stay at **`1` render pass**
+  (`RenderScaleParityTest` and `VulkanUnscaledSceneUiMergeTest` are the regression guards).
+- **Inline offscreen UI recording without `vkWaitForFence` stalls**: Queue offscreen UI passes
+  (`drawUiToTexture`, blur chains, `compositeUiTargets`) through `RendererOffscreenUiQueue.kt` to
+  record inline at the start of the frame command buffer with image barriers, per-size/per-mode
+  UBO caches, and deferred transient-target retirement. Keep
+  `synchronousOffscreenCommandSubmits == 0L` on steady frames (reserve synchronous flushes for
+  explicit `readPixels` readback), locked by `VulkanInlineOffscreenUiTest`.
+- **Zero per-frame descriptor and staging allocations**: Reuse pass-scoped lazy cascade uniform
+  slots and writers (`DepthPrePassFeature`, `DepthOnlyPipeline.writeCascade`), bind pre-resolved
+  depth pipelines, use indexed `matchesLastWritten` checks on `Material` and `FrameUniformBuffers`,
+  and stage UI directly from coalesced runs (`VulkanBackendHotPathTest`).
+- **Textured skinned instancing**: Keep `VertexFormat.PositionNormalColorUvSkin` routed through
+  color, discard-free `solidOpaque`, `PackShaderSets.SkinnedInstancedTexturedSimpleLit`, and
+  opaque/masked caster-depth pipelines (`PackShaderSets.SkinnedInstancedTextured`,
+  `SkinnedInstanceBuffer`, `@group(3)` joint-palette and per-instance tint storage buffers),
+  verified by `SkinnedInstancedTexturedSpirvTest` and `TexturedSkinnedInstancingParityTest`.
+- **Detekt LargeClass hygiene on `Renderer.kt`**:
+  `awake/backend/vulkan/src/commonMain/kotlin/com/awakekt/awake/vulkan/renderer/Renderer.kt` sits
+  near Detekt's class-size ceiling. Never grow `class Renderer` with split-pass state, depth-reuse
+  logic, or pass-recording helpers — extract cohesive state holders and `internal fun Renderer.*`
+  extension helpers into sibling files under
+  `awake/backend/vulkan/src/commonMain/kotlin/com/awakekt/awake/vulkan/renderer/` (matching
+  `RendererCommandRecording.kt`, `RendererOffscreenUiQueue.kt`, `RendererDraw3D.kt`,
+  `RendererDrawUi.kt`, `RendererMaskTarget.kt`) instead of suppressing LargeClass.
+
+## 6. Verification & Regression Gate
 
 - **Synchronization validation and a real surface**: `desktopSyncValidationTest` runs the layer's
   synchronization checks headlessly, and `desktopWindowedTest` presents through a window with frames
   in flight. A change to present, to a render pass dependency or to a resource's lifetime runs both.
+- **Pass-count, inline-UI, and hot-path regression gates**: Run `RenderScaleParityTest`,
+  `VulkanUnscaledSceneUiMergeTest`, `VulkanInlineOffscreenUiTest`, `VulkanBackendHotPathTest`,
+  `RendererSceneDepthResidencyTest`, and `TexturedSkinnedInstancingParityTest` when touching pass
+  merging, offscreen UI, `SceneDepth` reuse, descriptors, or skinned instancing.
 - **Android Vulkan is the primary regression gate**: Android device testing catches alignment, memory qualification, and synchronization bugs that desktop drivers may silently tolerate.
 - **Headless Pixel Baselines**: When touching shader pipelines or draw submissions, run headless pixel-baseline tests (`PixelBaseline.kt`) to verify frame output determinism.
 - **Frame-Timing Harness**: When modifying command buffer recording or state transitions, check frame timing with `RendererHeadlessFrameTimingTest`. It records spans with `FrameSpans` and prints them with `formatTimingBaseline`, both in `awake:engine:render:testing`. It is diagnostic only: it asserts no time limit.
 
-## 6. Backend boundary guard
+## 7. Backend boundary guard
 
 `verifyBackendLayering` (in
 `build-logic/src/main/kotlin/com.awakekt.awake.plugin.backend-layering.gradle.kts`) bans
