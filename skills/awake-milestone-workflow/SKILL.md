@@ -7,7 +7,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-11-16'
+  last-updated: '2026-12-26'
   keywords: Awake, release, milestones, GitHub, issues, git hygiene, squashing, ADR
 ---
 
@@ -30,6 +30,27 @@ This skill defines the operational boundary between **GitHub Milestones & Issues
 | ⏱️ Ephemeral task lists & assignment | 🤖 **Pinned AI agent skill releases** |
 
 ---
+
+## Visual plans and evidence
+
+Every issue, PR, and milestone needs a compact, useful visual that makes the implementation gap
+understandable before code is read. Use the smallest clear format: paired annotated sketches,
+screenshots, a flow diagram, a graph, or a comparison matrix. For headless/API/build work use
+a flow or evidence matrix rather than inventing a screenshot. Label concept sketches as
+proposed, link actual evidence, and never invent measurements.
+
+- **Issue:** show current versus expected behavior, mark the root cause if verified, and show
+  the proposed solution and acceptance criteria. Where the cause is uncertain, label it
+  as a hypothesis. Keep sketches technical, with simple geometric placeholders.
+- **PR:** link the issue visual and provide the implementation's before/after comparison.
+  Mark which target/platform tests ran and what remains pending. Actual Render Evidence
+  for rendering changes remains required; a concept sketch does not replace that evidence.
+- **Milestone:** link one current capability map or roadmap in the description (or in the
+  milestone's parent tracker). Show implemented, partial, missing, and not-yet-verified
+  capabilities, grouped by subsystem/platform, with linked issues, planned scope, and
+  acceptance criteria. Refresh the map from actual evidence when work lands.
+- Follow the neutral consumer naming rule in text and visuals. Reuse relevant evidence;
+  do not create decorative images, duplicate scratch checklists, or claim unverified results.
 
 ## Invariants for AI Agents
 
