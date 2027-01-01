@@ -4,7 +4,7 @@ description: Verify Awake UI behavior, rendered output, and source parity. Use w
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-10-03'
+  last-updated: '2027-01-01'
 ---
 
 # Verify Awake UI changes
@@ -12,6 +12,14 @@ metadata:
 A passing snapshot proves that output did not change; it does not prove that the output is correct.
 Use an oracle appropriate to the claim, inspect the evidence, and report anything that remains
 unmeasured.
+
+## Gameplay HUD evidence
+
+For in-play controls, use the game bundle's [awake-game-hud-design](https://github.com/awakekt/awake-game-agent-skills/tree/main/skills/awake-game-hud-design)
+for state selection. Verify the interactive strip at the reference and compact widths. Send a
+pointer press and release through the host and compare the effect with the shortcut. Check that
+a modal blocks world selection and that its dismissal does not also activate the game underneath.
+Capture the restored state. Label spectator footage separately when it omits controls.
 
 ## Choose the relevant workflow
 

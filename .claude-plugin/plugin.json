@@ -1,6 +1,6 @@
 {
   "name": "awake-agent-skills",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Skills, maintainer personas and commands for working on Awake Core: the engine, renderer, UI system, platform layer and releases.",
   "author": {
     "name": "Ron June Valdoz",
