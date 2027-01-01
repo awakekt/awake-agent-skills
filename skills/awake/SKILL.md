@@ -4,7 +4,7 @@ description: Route Awake Core maintenance (engine, renderer, UI system, platform
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-12-01'
+  last-updated: '2027-01-01'
 ---
 
 # Awake Maintainer Routing
@@ -12,6 +12,9 @@ metadata:
 Pick the maintainer skill for the area you are changing, or an Awake persona (an `awake-*` agent)
 for cross-cutting work; the [agent catalog](../../docs/agent-catalog.md) lists each persona's scope.
 
+- Before promoting or extracting shared code, apply the
+  [placement checklist](../awake-framework-boundary/SKILL.md#placement-pr-checklist).
+  Use the architecture auditor for cross-module proposals.
 - Building a game, tool or editor plugin on Awake: the
   [awake-game-agent-skills](https://github.com/awakekt/awake-game-agent-skills) bundle.
 - Studio product and creative-production work: the private `awake-studio-agent-skills` bundle.

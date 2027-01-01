@@ -36,7 +36,7 @@ that wants the game skills pins awake-game-agent-skills itself.
 | `awake` | Route Awake Core maintenance (engine, renderer, UI system, platform, releases) to the right maintainer skill or persona |
 | `awake-copyright-provenance` | Record and verify lawful provenance before adapting or copying source into Awake |
 | `awake-core-editor` | Maintain the vendor-neutral editor plugin contract in Awake Core (:awake:editor:contract): its layer boundary, canonical names and verification |
-| `awake-framework-boundary` | Decide whether a proposed capability belongs in the Awake framework or in a consuming game repository |
+| `awake-framework-boundary` | Review ownership across Core, optional gameplay libraries, games and editor tools before deciding what can be published |
 | `awake-memory-lifecycle` | Retained heap lifecycle, cache eviction, mutable map-key bans, and CPU-to-GPU release rules for Awake Core resolvers, systems, and backends |
 | `awake-milestone-workflow` | Repository hygiene, GitHub milestone tracking, and commit squashing workflow for Awake Engine |
 | `awake-mobile-gpu-performance` | Mobile tile-based GPU (Adreno/Mali) fragment, texture bandwidth, auxiliary render-target, and render-pass rules for Awake Core shaders and passes |

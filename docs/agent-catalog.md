@@ -21,7 +21,7 @@ demonstrable ambiguity, mismatch, or specification violation, not cosmetic consi
 | awake-ui-engineer | Awake UI runtime, shadcn parity, and visual verification |
 | awake-game-runtime-engineer | Application composition, runtime lifecycle, and samples |
 | awake-platform-release-engineer | KMP targets, build logic, CI, documentation, and releases |
-| awake-architecture-auditor | Module boundaries and framework-versus-game decisions |
+| awake-architecture-auditor | Core, optional gameplay library, game and editor ownership reviews |
 | awake-docs-maintainer | Documentation, entrypoint, and catalog consistency |
 
 ## Layout and naming
