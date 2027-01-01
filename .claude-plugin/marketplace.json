@@ -10,7 +10,7 @@
       "name": "awake-agent-skills",
       "source": "./",
       "description": "Skills, maintainer personas and commands for working on Awake Core: the engine, renderer, UI system, platform layer and releases.",
-      "version": "0.3.1"
+      "version": "0.3.4"
     }
   ]
 }

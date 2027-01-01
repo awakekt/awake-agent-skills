@@ -1,8 +1,8 @@
 ---
 name: awake-framework-boundary
 description: >
-  Decide whether a proposed capability belongs in the Awake framework or in a consuming game
-  repository, and whether a piece of code belongs in a scene module or in a capability module.
+  Decide ownership across Core, optional gameplay libraries, games and editor tools. Use for
+  public or private placement reviews and scene versus capability module decisions.
   Use before adding any engine module, before extending or adding an option, field, system or
   behaviour to anything under awake/scene/ (scene components, scene schemas, scene systems),
   before moving code from Awake Studio, a sample or a template into Awake Core, before adding a
@@ -11,7 +11,7 @@ description: >
 license: Apache-2.0
 metadata:
   author: awake
-  last-updated: '2026-10-09'
+  last-updated: '2027-01-01'
 ---
 
 # Awake Framework Boundary
@@ -67,19 +67,41 @@ after it.
 | Capability | Home | Examples |
 |---|---|---|
 | Anything a shipped game needs at runtime, when it is neutral engine capability | Awake Core (`awakekt/awake`, Apache 2.0, Maven Central) | Texture/UV animation on a material, a surface-shader provider seam, scene depth and time inputs, terrain data, navigation |
+| Configurable rules shared by independent games | Optional gameplay library maintained outside Core | A turn scheduler with interchangeable tie-breaking rules |
 | Authored world policy and game rules | The consuming game or content pack | A water look, biomes, vegetation, prop placement, importers for a legacy format |
 | Authoring productivity, team and cloud workflows | Studio Pro (`awakekt/awake-studio`, commercial) | Visual node editors, generators, river/lake and flow-painting tools. Placement is scored by the private `studio-capability-scoring` skill. |
 | Public starting point for a new game | `awake-template` | Build setup and a minimal scene |
 
-- Runtime is never commercial: whatever a Studio scene uses must run from Awake Core or the
-  game's own code, and a Pro tool emits data that runtime reads. A capability moves from a pack
-  to Core only by rules 2 and 5. Neither Core nor its editor contract depends on Studio Pro.
-- There is no separate "starter kits" repository; it was retired unused. Do not route there.
+Core must run standard scene data without Studio, an authoring license or an optional gameplay
+library. A game can opt into additional libraries through its own composition root. Keep that
+dependency on the consumer side. Neither Core nor its editor contract may require it.
+
+### Choose ownership before visibility
+
+1. Start in the game. Separate general operations from decisions about when to use them.
+   For example, Core provides a clock, a reusable scheduler chooses the next actor, the game
+   supplies turn limits and rewards, and an editor can offer a timeline inspector.
+2. Apply rule 2 only to a neutral engine primitive. Reuse alone does not qualify gameplay policy
+   for Core. Document two independent consumers or the precise API gap and why an adapter fails.
+3. If several consumers need the same configurable rule, evaluate an
+   [optional gameplay library](https://github.com/awakekt/awake-game-agent-skills/blob/main/skills/awake-reusable-systems/SKILL.md).
+   Leave single-game rules, presets and content in the game.
+4. Decide distribution separately. An optional library can be public or private. Check provenance,
+   redistribution rights and the owner's publication decision before sharing code or fixtures.
+   When permission is unclear, keep the material in its current scope. Use synthetic examples
+   and describe only the neutral contract in public.
+
+### Placement PR checklist
+
+- [ ] Identify the owner, callers, contract, excluded policy and dependency direction.
+- [ ] For Core promotion, record the rule 2 evidence and smallest portable API.
+- [ ] Check the diff, tests, logs and PR text for restricted material and internal identifiers.
+- [ ] For affected runtime changes, run a standard scene without optional dependencies.
+      Inspect the dependency graph and packaged output. Verify any opt-in path separately.
 
 ## Promoting Code From Studio, a Sample or a Template
 
-"Runtime is never commercial" moves the *mechanism and its scene data* into Core, never the
-template's choices. Before moving a file:
+Promote only the neutral mechanism and its scene data after the ownership review.
 
 1. Split it into mechanism (a component, its binding, a system that reads the component) and
    values (numbers, layouts, asset names, which systems a template turns on).
